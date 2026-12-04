@@ -1,5 +1,5 @@
 # PROTOCOL: Market-Risk VaR / ES Model Comparison
-Version: v1.0.3 | Date: 2026-12-04 (IST) | Status: APPROVED AND LOCKED before any forecast or backtest result was produced (the in-sample first-window M4 fit of Section 4b was run after v1.0.2; see change log)
+Version: v1.0.4 | Date: 2026-12-04 (IST) | Status: APPROVED AND LOCKED before any forecast or backtest result was produced (the in-sample first-window M4 fit of Section 4b was run after v1.0.2; v1.0.4 is a rendering-only fix made after the M4 forecast freeze; see change log)
 Data run: run_20261204T094208_IST
 
 ## 1. Question
@@ -75,19 +75,21 @@ VaR solves $`F_t(\mathrm{VaR}_\alpha) = \alpha`$ by root-finding (in loss space)
 - Failed or non-converged fits: keep the previous parameters, log the event, report the count.
 
 ### 5.1 Fit-acceptance rule for M4 (fixed before any real-data fit)
-Each M4 refit is ACCEPTED only if all three conditions hold:
+Each M4 refit is ACCEPTED only if all three conditions hold.
 
-1. The optimiser reports convergence.
-2. The fitted volatility ratio meets a data-dependent floor:
+**Condition 1.** The optimiser reports convergence.
+
+**Condition 2.** The fitted volatility ratio meets a data-dependent floor:
 
 ```math
 \frac{\hat\sigma_{\text{stress}}}{\hat\sigma_{\text{calm}}} \;\ge\; X = \max(1.5,\; R),\qquad
 R = \frac{Q_{75}\big(s^{(21)}_\tau\big)}{Q_{50}\big(s^{(21)}_\tau\big)},\qquad
-s^{(21)}_\tau = \operatorname{sd}\big(r_{p,\tau-20},\dots,r_{p,\tau}\big)
+s^{(21)}_\tau = \mathrm{sd}\big(r_{p,\tau-20},\dots,r_{p,\tau}\big)
 ```
 
-   where $`Q_q`$ is the empirical quantile over all $`\tau`$ in the current 750-day training window. R uses training-window data only.
-3. Each regime has a stationary probability of at least 5%, with $`p_{kk}`$ the fitted stay probabilities:
+Here $`Q_q`$ is the empirical quantile over all $`\tau`$ in the current 750-day training window. R uses training-window data only.
+
+**Condition 3.** Each regime has a stationary probability of at least 5%, with $`p_{kk}`$ the fitted stay probabilities:
 
 ```math
 \pi_{\text{calm}} = \frac{1-p_{11}}{(1-p_{00})+(1-p_{11})},\qquad
@@ -152,3 +154,4 @@ Univariate treatment of the portfolio; Yahoo and Tiingo likely share an upstream
 - v1.0.1 (2026-12-04): formatting only. Equations typeset as GitHub math; the explicit M1 and M4 formulas and the DM and Z statistic definitions were written out as equations. No setting, rule, date or threshold changed. Still before any model forecast or backtest result.
 - v1.0.2 (2026-12-04): added the M4 fit-acceptance and fallback rule (Section 5.1) and the performance-triggered refit robustness run (Section 8). Added after the simulated-data sanity test of M4 (Section 4a, simulated data only) and before any real-data model fit, forecast or backtest result. The thresholds were fixed without reference to any real-data fit.
 - v1.0.3 (2026-12-04): fixed the build and evaluation order (Section 4; previously M4, M3, M0-M2, now M4, M0-M2, evaluation, M3) and added Section 5.2 (freeze-before-evaluation discipline). The order change alters no model setting or result. Disclosure: after v1.0.2, M4 was fitted once in-sample on the first 750-day window (2004-11-19 to 2007-11-12) as Section 4b. All 20 starts converged to one solution and the Section 5.1 rule accepted the fit (volatility ratio 1.98 against X = 1.5). No forecasts or backtest results existed at this point.
+- v1.0.4 (2026-12-04): rendering fix only, made after the M4 forecast file was frozen (results/FREEZE_LOG.md, commit ef8318e) and before any breach count or score. In Section 5.1 the macro operatorname was replaced by mathrm because GitHub's math renderer rejects it, and the three acceptance conditions were reformatted as labelled paragraphs because the numbered list broke around the display equation. No setting, rule, threshold, date, model or forecast changed, and the frozen M4 hash is unaffected.
