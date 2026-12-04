@@ -1,5 +1,5 @@
 # PROTOCOL: Market-Risk VaR / ES Model Comparison
-Version: v1.0.1 (formatting revision of v1.0) | Date: 2026-12-04 (IST) | Status: APPROVED AND LOCKED before any model forecast or backtest result was produced
+Version: v1.0.2 | Date: 2026-12-04 (IST) | Status: APPROVED AND LOCKED before any real-data model fit, forecast or backtest result was produced
 Data run: run_20261204T094208_IST
 
 ## 1. Question
@@ -74,6 +74,30 @@ VaR solves $`F_t(\mathrm{VaR}_\alpha) = \alpha`$ by root-finding (in loss space)
 - M0-M2 are re-estimated daily. M3 and M4 parameters are refit every 21 trading days, warm-started from the previous parameters and relabelled by variance. Between refits the parameters are fixed and the variance/state filter is updated daily with the new return.
 - Failed or non-converged fits: keep the previous parameters, log the event, report the count.
 
+### 5.1 Fit-acceptance rule for M4 (fixed before any real-data fit)
+Each M4 refit is ACCEPTED only if all three conditions hold:
+
+1. The optimiser reports convergence.
+2. The fitted volatility ratio meets a data-dependent floor:
+
+```math
+\frac{\hat\sigma_{\text{stress}}}{\hat\sigma_{\text{calm}}} \;\ge\; X = \max(1.5,\; R),\qquad
+R = \frac{Q_{75}\big(s^{(21)}_\tau\big)}{Q_{50}\big(s^{(21)}_\tau\big)},\qquad
+s^{(21)}_\tau = \operatorname{sd}\big(r_{p,\tau-20},\dots,r_{p,\tau}\big)
+```
+
+   where $`Q_q`$ is the empirical quantile over all $`\tau`$ in the current 750-day training window. R uses training-window data only.
+3. Each regime has a stationary probability of at least 5%, with $`p_{kk}`$ the fitted stay probabilities:
+
+```math
+\pi_{\text{calm}} = \frac{1-p_{11}}{(1-p_{00})+(1-p_{11})},\qquad
+\pi_{\text{stress}} = \frac{1-p_{00}}{(1-p_{00})+(1-p_{11})}
+```
+
+If a refit is REJECTED, the previous accepted parameters are kept. If the very first fit is rejected, a single-regime normal (M1 estimated on the same window) is used for that refit period and flagged. Every fallback day is counted, and results are reported with and without fallback days.
+
+Acceptance uses only training-window information and in-sample fit properties. Realised forecast errors are never used. The floor 1.5, the 5% bound, the 21-day horizon and the quantiles Q75 and Q50 are fixed here and are not tuned. An acceptance rule for M3 will be fixed in the protocol before any M3 forecast is produced.
+
 ## 6. Evaluation
 - VaR99: breach counts; Basel traffic light on rolling 250-day windows (green 0-4, yellow 5-9, red 10+) with the share of windows in each zone; Kupiec POF; Christoffersen independence and conditional coverage. Size 5%.
 - ES97.5: let $`B = \{t : L_t > \mathrm{VaR}^{97.5}_t\}`$ be the breach days. The statistic is below (positive means ES too low), with a one-sided stationary block bootstrap p-value (block length 10, $`B_{\text{boot}} = 5000`$, fixed seed):
@@ -105,7 +129,7 @@ d_t = S_t^{(m)} - S_t^{(\mathrm{M0})},\qquad
 - Conclusions rest on the primary specification only. Robustness runs are reported either way.
 
 ## 8. Pre-specified robustness runs
-$`W = 500`$ and $`W = 1000`$ (the latter excludes most of 2008 from out-of-sample); refit every 5 and 63 days; 3-state regime model; GJR-GARCH(1,1) FHS; rerun on Tiingo returns; individual assets as separate series.
+$`W = 500`$ and $`W = 1000`$ (the latter excludes most of 2008 from out-of-sample); refit every 5 and 63 days; performance-triggered refit (extra refit when recent breaches exceed a trigger, using only past breaches; the trigger value will be fixed in this protocol before the run starts); 3-state regime model; GJR-GARCH(1,1) FHS; rerun on Tiingo returns; individual assets as separate series.
 
 ## 9. Reproducibility
 Global seed 20261204. Pinned package versions. Raw data not committed. Manifest, hashes, run ID. No parameter in this document is tuned on out-of-sample results. Any later change is logged below with a date and reason.
@@ -117,3 +141,4 @@ Univariate treatment of the portfolio; Yahoo and Tiingo likely share an upstream
 - v0.1 (2026-12-04): draft. The Section 3 full-sample diagnostics (non-normality, volatility clustering) were viewed before this was written and motivated the model set. No model forecasts or backtest results had been seen.
 - v1.0 (2026-12-04): approved by the project owner. Added W = 750 rolling window, refit schedule and estimation wording for M4, and 5/63-day refit robustness runs. Locked before any model forecast or backtest result.
 - v1.0.1 (2026-12-04): formatting only. Equations typeset as GitHub math; the explicit M1 and M4 formulas and the DM and Z statistic definitions were written out as equations. No setting, rule, date or threshold changed. Still before any model forecast or backtest result.
+- v1.0.2 (2026-12-04): added the M4 fit-acceptance and fallback rule (Section 5.1) and the performance-triggered refit robustness run (Section 8). Added after the simulated-data sanity test of M4 (Section 4a, simulated data only) and before any real-data model fit, forecast or backtest result. The thresholds were fixed without reference to any real-data fit.
