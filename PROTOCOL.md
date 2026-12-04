@@ -1,5 +1,5 @@
 # PROTOCOL: Market-Risk VaR / ES Model Comparison
-Version: v1.0.2 | Date: 2026-12-04 (IST) | Status: APPROVED AND LOCKED before any real-data model fit, forecast or backtest result was produced
+Version: v1.0.3 | Date: 2026-12-04 (IST) | Status: APPROVED AND LOCKED before any forecast or backtest result was produced (the in-sample first-window M4 fit of Section 4b was run after v1.0.2; see change log)
 Data run: run_20261204T094208_IST
 
 ## 1. Question
@@ -67,7 +67,7 @@ VaR solves $`F_t(\mathrm{VaR}_\alpha) = \alpha`$ by root-finding (in loss space)
 ```
 
 - Univariate models are fitted to the portfolio return series, not to a multivariate system.
-- Implementation order: M4 first, then M3a/M3b, then M0-M2.
+- Build and evaluation order (fixed in v1.0.3): (1) M4 forecasts, integrity-checked and frozen; (2) M0, M1, M2 forecasts, integrity-checked and frozen; (3) evaluation engine, validated on simulated data; (4) M0, M1, M2 and M4 scored together by that engine; (5) M3a and M3b built, frozen and scored by the same engine.
 
 ## 5. Forecast design
 - Uniform rolling estimation window of fixed length $`W = 750`$ trading days for all models, so every model is scored on the same dates. First forecast = day 751, roughly late 2007; $`N = 5539 - 750 = 4789`$ forecasts. A 1,000-day window was rejected because it would push the first forecast to about late 2008 and remove the Lehman period from the out-of-sample set.
@@ -97,6 +97,15 @@ s^{(21)}_\tau = \operatorname{sd}\big(r_{p,\tau-20},\dots,r_{p,\tau}\big)
 If a refit is REJECTED, the previous accepted parameters are kept. If the very first fit is rejected, a single-regime normal (M1 estimated on the same window) is used for that refit period and flagged. Every fallback day is counted, and results are reported with and without fallback days.
 
 Acceptance uses only training-window information and in-sample fit properties. Realised forecast errors are never used. The floor 1.5, the 5% bound, the 21-day horizon and the quantiles Q75 and Q50 are fixed here and are not tuned. An acceptance rule for M3 will be fixed in the protocol before any M3 forecast is produced.
+
+### 5.2 Freeze-before-evaluation discipline (guards against overfitting the test period)
+1. Forecasts for every day are produced sequentially from information up to the previous day only. No parameter is estimated from future data.
+2. After a model's forecast file passes its integrity checks (no missing values, ES at least VaR, VaR99 at least VaR97.5, forecast dates strictly after the training window, expected count of 4,789), its SHA-256 hash is recorded in the manifest and committed to the repository BEFORE that model is evaluated.
+3. After the freeze, no model setting, window, threshold or code path that produces forecasts may change. A change creates a new, separately logged version, and the results of the earlier version are still reported.
+4. The evaluation engine (Section 6 tests) is validated on simulated data before it scores any real forecast.
+5. Every model is scored on identical dates by the same engine. All results are reported, including negative ones.
+6. One primary specification per model. Robustness variants (Section 8) are reported, never used to pick a winner.
+7. Limitation, stated openly: the model set was motivated by full-sample diagnostics (Section 11), and there is only one historical path, so the out-of-sample period cannot be fully independent of the research process.
 
 ## 6. Evaluation
 - VaR99: breach counts; Basel traffic light on rolling 250-day windows (green 0-4, yellow 5-9, red 10+) with the share of windows in each zone; Kupiec POF; Christoffersen independence and conditional coverage. Size 5%.
@@ -142,3 +151,4 @@ Univariate treatment of the portfolio; Yahoo and Tiingo likely share an upstream
 - v1.0 (2026-12-04): approved by the project owner. Added W = 750 rolling window, refit schedule and estimation wording for M4, and 5/63-day refit robustness runs. Locked before any model forecast or backtest result.
 - v1.0.1 (2026-12-04): formatting only. Equations typeset as GitHub math; the explicit M1 and M4 formulas and the DM and Z statistic definitions were written out as equations. No setting, rule, date or threshold changed. Still before any model forecast or backtest result.
 - v1.0.2 (2026-12-04): added the M4 fit-acceptance and fallback rule (Section 5.1) and the performance-triggered refit robustness run (Section 8). Added after the simulated-data sanity test of M4 (Section 4a, simulated data only) and before any real-data model fit, forecast or backtest result. The thresholds were fixed without reference to any real-data fit.
+- v1.0.3 (2026-12-04): fixed the build and evaluation order (Section 4; previously M4, M3, M0-M2, now M4, M0-M2, evaluation, M3) and added Section 5.2 (freeze-before-evaluation discipline). The order change alters no model setting or result. Disclosure: after v1.0.2, M4 was fitted once in-sample on the first 750-day window (2004-11-19 to 2007-11-12) as Section 4b. All 20 starts converged to one solution and the Section 5.1 rule accepted the fit (volatility ratio 1.98 against X = 1.5). No forecasts or backtest results existed at this point.
