@@ -1,5 +1,5 @@
 # PROTOCOL: Market-Risk VaR / ES Model Comparison
-Version: v1.0.4 | Date: 2026-12-04 (IST) | Status: APPROVED AND LOCKED before any forecast or backtest result was produced (the in-sample first-window M4 fit of Section 4b was run after v1.0.2; v1.0.4 is a rendering-only fix made after the M4 forecast freeze; see change log)
+Version: v1.0.5 | Date: 2026-12-05 (IST) | Status: APPROVED AND LOCKED before any forecast or backtest result was produced (the in-sample first-window M4 fit of Section 4b was run after v1.0.2; v1.0.4 is a rendering-only fix and v1.0.5 an implementation clarification, both made after the forecast freezes and before any evaluation; see change log)
 Data run: run_20261204T094208_IST
 
 ## 1. Question
@@ -134,6 +134,17 @@ d_t = S_t^{(m)} - S_t^{(\mathrm{M0})},\qquad
 
 - Stress windows: 2008-09-01 to 2009-03-31; 2020-02-19 to 2020-06-30; 2022-01-01 to 2022-12-31. Report breaches and mean score in each.
 
+### 6.1 Implementation clarifications (v1.0.5, fixed before any real forecast was scored)
+These specify details that Section 6 left open. They were written after the evaluation engine was validated on simulated data and before any real forecast was evaluated.
+
+- Breach: $`L_t > \mathrm{VaR}_t`$, strict inequality.
+- Kupiec POF: likelihood ratio, chi-square with 1 degree of freedom. Christoffersen independence: first-order Markov transition counts over consecutive days, likelihood ratio, chi-square with 1 degree of freedom. Conditional coverage: the sum of the two statistics, chi-square with 2 degrees of freedom. All tests at 5% size.
+- Traffic light: every 250-day rolling window of VaR99 breaches. Report the share of windows in each zone and the maximum breach count in any window.
+- ES test: on breach days of VaR97.5, $`u_t = L_t/\mathrm{ES}_t - 1`$ and $`Z`$ is their mean. The null distribution is obtained by centring the $`u_t`$ and resampling them with a stationary block bootstrap in the time order of the breach days (mean block length 10, 5,000 resamples, seed 20261204). The one-sided p-value is $`(1 + \#\{Z^* \ge Z\})/(1 + 5000)`$.
+- Diebold-Mariano: Bartlett-kernel Newey-West variance with lag $`\lfloor 4 (N/100)^{2/9} \rfloor`$ (9 for N = 4,789) and a standard normal reference. The one-sided p-value for the claim that model m scores better than M0 is $`\Phi(\mathrm{DM})`$, and the two-sided p-value is also reported. Holm adjustment is applied to the one-sided p-values across all comparisons against M0.
+- M4 is reported on all days and again without the 105 fallback days. In the second version, fallback days are dropped from every statistic, Christoffersen transitions are counted only between consecutive trading days that are both kept, and all models are compared on the same kept days.
+- Known limitation: with a 1% VaR and about 48 expected breaches, the Christoffersen independence and conditional coverage tests are conservative (simulated size about 2% and 3% at a 5% nominal level), so failing to reject is weaker evidence than for the Kupiec test.
+
 ## 7. Pre-specified definitions
 - A model is ADEQUATE if Kupiec and Christoffersen conditional coverage are not rejected at 5% for VaR99 on the full out-of-sample period, and the ES statistic does not reject at 5%.
 - A model SHOWS IMPROVEMENT over M0 only if (a) $`\bar S^{(m)} < \bar S^{(\mathrm{M0})}`$ with a Holm-adjusted DM p-value below 0.05, and (b) it is ADEQUATE. Otherwise: no demonstrated improvement.
@@ -155,3 +166,4 @@ Univariate treatment of the portfolio; Yahoo and Tiingo likely share an upstream
 - v1.0.2 (2026-12-04): added the M4 fit-acceptance and fallback rule (Section 5.1) and the performance-triggered refit robustness run (Section 8). Added after the simulated-data sanity test of M4 (Section 4a, simulated data only) and before any real-data model fit, forecast or backtest result. The thresholds were fixed without reference to any real-data fit.
 - v1.0.3 (2026-12-04): fixed the build and evaluation order (Section 4; previously M4, M3, M0-M2, now M4, M0-M2, evaluation, M3) and added Section 5.2 (freeze-before-evaluation discipline). The order change alters no model setting or result. Disclosure: after v1.0.2, M4 was fitted once in-sample on the first 750-day window (2004-11-19 to 2007-11-12) as Section 4b. All 20 starts converged to one solution and the Section 5.1 rule accepted the fit (volatility ratio 1.98 against X = 1.5). No forecasts or backtest results existed at this point.
 - v1.0.4 (2026-12-04): rendering fix only, made after the M4 forecast file was frozen (results/FREEZE_LOG.md, commit ef8318e) and before any breach count or score. In Section 5.1 the macro operatorname was replaced by mathrm because GitHub's math renderer rejects it, and the three acceptance conditions were reformatted as labelled paragraphs because the numbered list broke around the display equation. No setting, rule, threshold, date, model or forecast changed, and the frozen M4 hash is unaffected.
+- v1.0.5 (2026-12-05): added Section 6.1, the implementation clarifications for the Section 6 tests. Made after the M4, M0, M1 and M2 forecast files were frozen (Freeze 1 and Freeze 2 in results/FREEZE_LOG.md) and after the evaluation engine passed its simulated-data validation (Kupiec size 5.3%, independence size 1.9%, conditional coverage size 3.4% at a 1% breach rate and all three near 5% at a 10% breach rate; ES test size 3.3% with full power against ES understated by 25%; Diebold-Mariano size 6.1%; FZ0 minimised at the true values; Holm matched statsmodels). No real forecast had been scored, and no breach count, test or score of any real forecast had been computed. No model, setting, threshold, window or forecast changed.
